@@ -20,7 +20,7 @@ def route_after_profiler(state: MatchaState) -> str:
     """
     intent = state.get("detected_intent", "CAREER_EXPLORATION")
 
-    has_roadmap = bool(state.get("learning_roadmap", {}).get("phases"))
+    has_roadmap = bool((state.get("learning_roadmap") or {}).get("phases"))
     user_input = (state.get("user_input") or "").lower()
     is_reanalysis_request = any(keyword in user_input for keyword in [
         "analisis ulang", "buat ulang", "buat roadmap baru", "regenerasi",

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ import os
 from agent.graph import matcha_graph
 from agent.nodes import skill_gap_analyzer_node
 from agent.memory import init_db, save_session, load_session
-from utils.helpers import extract_cv_text
+from utils.helpers import extract_cv_text, UnsupportedDocumentError
 
 init_db()
 
@@ -83,6 +83,9 @@ async def chat(request: ChatRequest):
         **(request.agent_state or {}),
         "user_input": request.user_input,
     }
+    # Riwayat maksud di server menjadi acuan agar tidak tertimpa state kosong dari antarmuka
+    if saved.get("previous_intent_history"):
+        current_state["previous_intent_history"] = saved["previous_intent_history"]
     
     result = matcha_graph.invoke(current_state)
     if result.get("cv_uploaded"):
@@ -105,7 +108,10 @@ async def upload(
     contents = await file.read()
     file_like = io.BytesIO(contents)
     file_like.filename = file.filename
-    extracted_text = extract_cv_text(file_like)
+    try:
+        extracted_text = extract_cv_text(file_like)
+    except UnsupportedDocumentError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     
     # Save file to upload-docs folder for preview
     os.makedirs(UPLOAD_DIR, exist_ok=True)
